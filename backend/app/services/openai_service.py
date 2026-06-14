@@ -87,6 +87,18 @@ async def analyze_code(code: str, language: str, platform: str = "unknown") -> d
     Raises:
         OpenAIServiceError: If the API call fails or returns invalid data.
     """
+    if settings.MOCK_AI:
+        logger.info("MOCK_AI is enabled. Returning mock complexity response.")
+        return {
+            "time_complexity": "O(n)",
+            "space_complexity": "O(1)",
+            "explanation": "This is a mock explanation because MOCK_AI is enabled in your backend .env file.",
+            "optimization_suggestions": ["Use a hash map.", "Avoid nested loops."],
+            "assumptions": ["Assuming MOCK_AI is active."],
+            "confidence": 0.99,
+            "detected_complexity_class": "linear"
+        }
+
     client = _get_client()
 
     try:

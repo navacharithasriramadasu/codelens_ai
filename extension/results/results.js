@@ -42,6 +42,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Render Algorithmic Explanation
     document.getElementById('explanation-text').textContent = result.explanation;
 
+    // Render Offline AST Metrics & Patterns
+    if (result.ast_metrics) {
+      document.getElementById('ast-card').style.display = 'block';
+      const metricsDiv = document.getElementById('ast-metrics');
+      metricsDiv.innerHTML = `
+        <div style="display: flex; gap: 16px; font-family: monospace; color: #00CFFD;">
+          <div>Functions: ${result.ast_metrics.function_count}</div>
+          <div>Variables: ${result.ast_metrics.variable_count}</div>
+          <div>Max Loop Depth: ${result.ast_metrics.max_loop_depth}</div>
+        </div>
+      `;
+      
+      if (result.detected_patterns && result.detected_patterns.length > 0) {
+        const patternsList = document.getElementById('patterns-list');
+        patternsList.innerHTML = '';
+        result.detected_patterns.forEach(p => {
+          const li = document.createElement('li');
+          li.innerHTML = `<strong>${p.name}</strong> (${p.confidence}% confidence) - <em>${p.use_cases.join(', ')}</em>`;
+          patternsList.appendChild(li);
+        });
+      }
+    }
+
     // Render Code Snippet Code Block
     const codeBlock = document.getElementById('code-block');
     codeBlock.textContent = result.complexity_curve_data ? 
@@ -61,7 +84,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Let's update popup.js chunk to also store the raw code: `code: extractionResult.code` so it renders in the code box.
     // Wait, I will do that via a quick edit of popup.js. For now, let's retrieve code from `data.lastAnalysis.code` if present.
     if (data.lastAnalysis.result) {
-      codeBlock.textContent = data.lastAnalysis.code || "// Code snippet not saved.";
+      const code = data.lastAnalysis.code || "// Code snippet not saved.";
+      const heatmapNodes = data.lastAnalysis.result.heatmap_nodes;
+      
+      if (heatmapNodes && heatmapNodes.length > 0) {
+        // Render as heatmap
+        const lines = code.split('\n');
+        let html = '';
+        lines.forEach((line, index) => {
+          const lineNum = index + 1;
+          let color = ''; // default
+          // Find if this line falls into any expensive node
+          for (const node of heatmapNodes) {
+            if (lineNum >= node.line_start && lineNum <= node.line_end) {
+              if (node.cost === 'high') color = 'rgba(239, 68, 68, 0.2)'; // Red
+              else if (node.cost === 'medium' && color !== 'rgba(239, 68, 68, 0.2)') color = 'rgba(245, 158, 11, 0.2)'; // Yellow
+              else if (color === '') color = 'rgba(16, 185, 129, 0.1)'; // Green
+            }
+          }
+          html += `<div style="background-color: ${color}; padding-left: 4px;">${line.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`;
+        });
+        codeBlock.innerHTML = html;
+      } else {
+        codeBlock.textContent = code;
+      }
     }
 
     // Render Assumptions List

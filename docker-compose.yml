@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codelens_backend
+    ports:
+      - "8000:8000"
+    environment:
+      # If you have an OpenAI Key, it will be pulled from the .env file automatically
+      - MOCK_AI=${MOCK_AI:-False}
+    env_file:
+      - ./backend/.env
+    restart: unless-stopped

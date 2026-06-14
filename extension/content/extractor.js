@@ -51,9 +51,22 @@ function performCodeExtraction() {
     ({ code, language } = extractGeneric());
   }
 
-  // If extraction returned empty, try extracting via active selection or generic fallback
-  if (!code) {
-    ({ code, language } = extractGenericFallback());
+  // If platform-specific extraction returned empty or too short, try generic
+  if (!code || code.length < 10) {
+    const genericResult = extractGeneric();
+    if (genericResult.code.length > (code ? code.length : 0)) {
+      code = genericResult.code;
+      language = language || genericResult.language;
+    }
+  }
+
+  // If extraction still empty or too short, try fallback (selection/textarea)
+  if (!code || code.length < 10) {
+    const fallbackResult = extractGenericFallback();
+    if (fallbackResult.code.length > (code ? code.length : 0)) {
+      code = fallbackResult.code;
+      language = language || fallbackResult.language;
+    }
   }
 
   const extractionMode = code ? 'dom' : 'ocr'; // fallback indication
@@ -100,6 +113,14 @@ function extractLeetCode() {
     if (codeContainer) {
       const lines = codeContainer.querySelectorAll('.CodeMirror-line');
       code = Array.from(lines).map(line => line.textContent).join('\n');
+    }
+  }
+
+  // Strategy 4: LeetCode Submissions page or read-only blocks
+  if (!code) {
+    const codeBlock = document.querySelector('pre code, .px-3.py-2.text-sm pre');
+    if (codeBlock) {
+      code = codeBlock.textContent;
     }
   }
 
@@ -278,33 +299,41 @@ function extractGeneric() {
     'code',
     'pre',
     'textarea[class*="code"]',
-    'textarea[id*="code"]'
+    'textarea[id*="code"]',
+    '[class*="code-block"]',
+    '[class*="language-"]',
+    '[class*="highlight"]'
   ];
 
+  let bestCode = '';
+
   for (const selector of selectors) {
-    const el = document.querySelector(selector);
-    if (el) {
+    const elements = document.querySelectorAll(selector);
+    for (const el of elements) {
+      let currentCode = '';
       if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
-        code = el.value;
+        currentCode = el.value;
       } else if (selector.includes('monaco-editor')) {
         const viewLines = el.querySelectorAll('.view-line');
         if (viewLines.length > 0) {
-          code = Array.from(viewLines).map(line => line.textContent).join('\n');
+          currentCode = Array.from(viewLines).map(line => line.textContent).join('\n');
         }
       } else if (selector.includes('CodeMirror')) {
         const lines = el.querySelectorAll('.CodeMirror-line');
         if (lines.length > 0) {
-          code = Array.from(lines).map(line => line.textContent).join('\n');
+          currentCode = Array.from(lines).map(line => line.textContent).join('\n');
         }
       } else {
-        code = el.textContent;
+        currentCode = el.textContent;
       }
 
-      if (code && code.trim().length > 20) {
-        break;
+      if (currentCode && currentCode.trim().length > bestCode.length) {
+        bestCode = currentCode;
       }
     }
   }
+
+  code = bestCode;
 
   return { code, language };
 }

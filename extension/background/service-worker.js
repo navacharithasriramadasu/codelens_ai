@@ -40,7 +40,7 @@ async function handleAnalysisRequest(payload) {
   // 2. Perform Fetch Request
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+    const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
 
     const response = await fetch(endpoint, {
       method: 'POST',

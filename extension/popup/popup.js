@@ -23,6 +23,7 @@ const saveSettingsBtn = document.getElementById('save-settings');
 const cancelSettingsBtn = document.getElementById('cancel-settings');
 const recentSection = document.getElementById('recent-section');
 const viewResultsBtn = document.getElementById('view-results-btn');
+const viewHistoryBtn = document.getElementById('view-history-btn');
 
 // ─── Default API URL ──────────────────────────────────────────────────────────
 
@@ -197,15 +198,30 @@ analyzeBtn.addEventListener('click', async () => {
       throw new Error(response.error);
     }
 
-    // Store result and open results page
+    const analysisRecord = {
+      result: response.data,
+      timestamp: Date.now(),
+      platform: extractionResult.platform,
+      language: extractionResult.language,
+      code: extractionResult.code
+    };
+
+    // Store a lightweight version for history to save storage quota
+    const storageData = await chrome.storage.local.get(['history']);
+    const history = storageData.history || [];
+    history.push({
+      id: analysisRecord.timestamp,
+      timestamp: analysisRecord.timestamp,
+      platform: analysisRecord.platform,
+      language: analysisRecord.language,
+      time_complexity: response.data.time_complexity,
+      space_complexity: response.data.space_complexity
+    });
+
+    // Store both lastAnalysis and updated history
     await chrome.storage.local.set({
-      lastAnalysis: {
-        result: response.data,
-        timestamp: Date.now(),
-        platform: extractionResult.platform,
-        language: extractionResult.language,
-        code: extractionResult.code
-      }
+      lastAnalysis: analysisRecord,
+      history: history
     });
 
     showStatus('Analysis complete! Opening results...', 'success');
@@ -223,12 +239,19 @@ analyzeBtn.addEventListener('click', async () => {
   }
 });
 
-// ─── View Last Results ────────────────────────────────────────────────────────
+// ─── View Last Results & History ────────────────────────────────────────────────────────
 
 viewResultsBtn.addEventListener('click', async () => {
   const resultsUrl = chrome.runtime.getURL('results/results.html');
   await chrome.tabs.create({ url: resultsUrl });
 });
+
+if (viewHistoryBtn) {
+  viewHistoryBtn.addEventListener('click', async () => {
+    const historyUrl = chrome.runtime.getURL('history/history.html');
+    await chrome.tabs.create({ url: historyUrl });
+  });
+}
 
 // ─── Settings Toggle ─────────────────────────────────────────────────────────
 

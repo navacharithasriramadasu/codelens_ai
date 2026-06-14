@@ -18,6 +18,8 @@ from app.services.preprocessor import preprocess_code
 from app.services.openai_service import analyze_code, OpenAIServiceError
 from app.services.parser import validate_and_parse, ParserError
 from app.services.graph_data import generate_complexity_curves
+from app.services.ast_analyzer import analyze_ast
+from app.services.pattern_detector import detect_patterns
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +146,17 @@ async def analyze_endpoint(request: AnalyzeRequest):
         time_complexity_label=parsed["time_complexity"],
     )
 
+    # ── Step 5.5: Run Offline AST Analysis ──
+    ast_data = analyze_ast(cleaned_code, detected_language)
+    ast_metrics = ast_data.get("metrics")
+    
+    heatmap_nodes = []
+    detected_patterns = []
+    
+    if ast_metrics:
+        heatmap_nodes = ast_metrics.get("heatmap_nodes", [])
+        detected_patterns = detect_patterns(ast_metrics)
+
     # ── Step 6: Build and return response ──
     response = AnalyzeResponse(
         time_complexity=parsed["time_complexity"],
@@ -155,6 +168,9 @@ async def analyze_endpoint(request: AnalyzeRequest):
         complexity_curve_data=curve_data,
         language=detected_language,
         extraction_mode=extraction_mode,
+        ast_metrics=ast_metrics,
+        detected_patterns=detected_patterns,
+        heatmap_nodes=heatmap_nodes,
     )
 
     logger.info(

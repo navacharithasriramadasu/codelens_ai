@@ -103,6 +103,18 @@ class AnalyzeResponse(BaseModel):
         default="dom",
         description="How the code was extracted: 'dom' or 'ocr'."
     )
+    ast_metrics: Optional[dict] = Field(
+        default=None,
+        description="Offline AST parsing metrics (loop depth, variables, etc.)."
+    )
+    detected_patterns: list[dict] = Field(
+        default_factory=list,
+        description="Algorithmic patterns detected without LLM."
+    )
+    heatmap_nodes: list[dict] = Field(
+        default_factory=list,
+        description="Line-by-line cost mappings for the Code Heatmap."
+    )
 
 
 class ErrorResponse(BaseModel):
